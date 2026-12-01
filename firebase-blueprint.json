@@ -1,0 +1,277 @@
+{
+  "entities": {
+    "Resident": {
+      "title": "Resident",
+      "description": "Data warga dan titik koordinat rumah pada Peta Warga (8 kolom Google Sheets Data_Warga).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pemilik workspace yang terautentikasi."
+        },
+        "code": {
+          "type": "string",
+          "description": "ID warga unik seperti WRG-001."
+        },
+        "namaWarga": {
+          "type": "string",
+          "description": "Nama lengkap warga."
+        },
+        "alamat": {
+          "type": "string",
+          "description": "Alamat atau banjar/gang/blok (contoh: Dauh Uma, Kaje Kauh, Kaje Kangin)."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Koordinat garis lintang rumah (-90 sampai 90)."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Koordinat garis bujur rumah (-180 sampai 180)."
+        },
+        "status": {
+          "type": "string",
+          "description": "Status hunian warga.",
+          "enum": [
+            "Krama Banjar",
+            "Warga Tetap",
+            "Mengontrak / Kost",
+            "Penerima Bantuan",
+            "Usaha"
+          ]
+        },
+        "noHp": {
+          "type": "string",
+          "description": "Nomor HP / KK (hanya tampil pada Mode Editor)."
+        },
+        "fotoWarga": {
+          "type": "string",
+          "description": "Tautan foto rumah di Google Drive atau URL gambar."
+        },
+        "driveFileId": {
+          "type": "string",
+          "description": "ID file Google Drive untuk pembersihan otomatis saat foto diganti atau dihapus."
+        },
+        "photoThumbnailBase64": {
+          "type": "string",
+          "description": "Pratinjau terkompresi lokal/cloud bila diunggah dari kamera atau galeri."
+        },
+        "updatedByEmail": {
+          "type": "string",
+          "description": "Email editor yang terakhir memperbarui data."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "code",
+        "namaWarga",
+        "alamat",
+        "latitude",
+        "longitude",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Log histori perubahan data warga yang bersifat immutable untuk audit keamanan.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pemilik workspace."
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "CREATE",
+            "UPDATE",
+            "DELETE",
+            "IMPORT",
+            "SYNC_SHEET",
+            "DRIVE_UPLOAD"
+          ]
+        },
+        "residentCode": {
+          "type": "string",
+          "description": "Kode ID warga terkait."
+        },
+        "residentName": {
+          "type": "string",
+          "description": "Nama warga terkait."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Ringkasan perubahan untuk audit keamanan."
+        },
+        "actorEmail": {
+          "type": "string",
+          "description": "Email admin/editor pelaku perubahan."
+        },
+        "actorUid": {
+          "type": "string",
+          "description": "UID pelaku perubahan."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu kejadian log (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "action",
+        "residentCode",
+        "residentName",
+        "summary",
+        "actorEmail",
+        "actorUid",
+        "createdAt"
+      ]
+    },
+    "ChangeNotification": {
+      "title": "ChangeNotification",
+      "description": "Notifikasi real-time untuk setiap perubahan data yang dilakukan admin.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pemilik workspace."
+        },
+        "title": {
+          "type": "string",
+          "description": "Judul notifikasi."
+        },
+        "message": {
+          "type": "string",
+          "description": "Detail pesan perubahan."
+        },
+        "actionType": {
+          "type": "string",
+          "enum": [
+            "CREATE",
+            "UPDATE",
+            "DELETE",
+            "IMPORT",
+            "SYNC_SHEET",
+            "DRIVE_UPLOAD"
+          ]
+        },
+        "residentCode": {
+          "type": "string",
+          "description": "Kode warga terkait."
+        },
+        "actorEmail": {
+          "type": "string",
+          "description": "Email admin yang melakukan perubahan."
+        },
+        "seen": {
+          "type": "boolean",
+          "description": "Status sudah dibaca."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu notifikasi (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "message",
+        "actionType",
+        "residentCode",
+        "actorEmail",
+        "seen",
+        "createdAt"
+      ]
+    },
+    "SheetConfig": {
+      "title": "SheetConfig",
+      "description": "Konfigurasi tautan Google Sheets dan folder Google Drive Foto_Peta_Warga.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pemilik workspace."
+        },
+        "spreadsheetId": {
+          "type": "string",
+          "description": "ID Google Spreadsheet."
+        },
+        "spreadsheetUrl": {
+          "type": "string",
+          "description": "URL Google Spreadsheet."
+        },
+        "sheetTabName": {
+          "type": "string",
+          "description": "Nama tab Google Sheets (default: Data_Warga)."
+        },
+        "driveFolderId": {
+          "type": "string",
+          "description": "ID folder Google Drive Foto_Peta_Warga."
+        },
+        "driveFolderName": {
+          "type": "string",
+          "description": "Nama folder Google Drive."
+        },
+        "publicShareEnabled": {
+          "type": "boolean",
+          "description": "Apakah tautan peta publik diaktifkan."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan konfigurasi (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "spreadsheetId",
+        "spreadsheetUrl",
+        "sheetTabName",
+        "driveFolderId",
+        "driveFolderName",
+        "publicShareEnabled",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/residents/{residentId}": {
+      "schema": {
+        "$ref": "#/entities/Resident"
+      },
+      "description": "Koleksi data warga per pengguna terautentikasi."
+    },
+    "/users/{userId}/auditLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/AuditLog"
+      },
+      "description": "Koleksi log audit perubahan data warga yang bersifat immutable."
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": {
+        "$ref": "#/entities/ChangeNotification"
+      },
+      "description": "Koleksi notifikasi real-time perubahan data oleh admin."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/SheetConfig"
+      },
+      "description": "Konfigurasi integrasi Google Sheets dan Google Drive."
+    }
+  }
+}

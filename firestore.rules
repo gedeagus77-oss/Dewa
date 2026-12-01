@@ -1,0 +1,212 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStatus(status) {
+      return status in [
+        'Krama Banjar',
+        'Warga Tetap',
+        'Mengontrak / Kost',
+        'Penerima Bantuan',
+        'Usaha'
+      ];
+    }
+
+    function isValidActionType(action) {
+      return action in [
+        'CREATE',
+        'UPDATE',
+        'DELETE',
+        'IMPORT',
+        'SYNC_SHEET',
+        'DRIVE_UPLOAD'
+      ];
+    }
+
+    function isValidResident(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.code is string && data.code.size() >= 1 && data.code.size() <= 32 &&
+             data.namaWarga is string && data.namaWarga.size() >= 1 && data.namaWarga.size() <= 120 &&
+             data.alamat is string && data.alamat.size() <= 200 &&
+             data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+             data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+             data.status is string && isValidStatus(data.status) &&
+             (!('noHp' in data) || (data.noHp is string && data.noHp.size() <= 40)) &&
+             (!('fotoWarga' in data) || (data.fotoWarga is string && data.fotoWarga.size() <= 1500)) &&
+             (!('driveFileId' in data) || (data.driveFileId is string && data.driveFileId.size() <= 200)) &&
+             (!('photoThumbnailBase64' in data) || (data.photoThumbnailBase64 is string && data.photoThumbnailBase64.size() <= 250000)) &&
+             (!('updatedByEmail' in data) || (data.updatedByEmail is string && data.updatedByEmail.size() <= 120)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.action is string && isValidActionType(data.action) &&
+             data.residentCode is string && data.residentCode.size() <= 32 &&
+             data.residentName is string && data.residentName.size() <= 120 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+             data.actorEmail is string && data.actorEmail.size() >= 1 && data.actorEmail.size() <= 120 &&
+             data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 300 &&
+             data.actionType is string && isValidActionType(data.actionType) &&
+             data.residentCode is string && data.residentCode.size() <= 32 &&
+             data.actorEmail is string && data.actorEmail.size() >= 1 && data.actorEmail.size() <= 120 &&
+             data.seen is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidSheetConfig(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.spreadsheetId is string && data.spreadsheetId.size() <= 200 &&
+             data.spreadsheetUrl is string && data.spreadsheetUrl.size() <= 500 &&
+             data.sheetTabName is string && data.sheetTabName.size() >= 1 && data.sheetTabName.size() <= 80 &&
+             data.driveFolderId is string && data.driveFolderId.size() <= 200 &&
+             data.driveFolderName is string && data.driveFolderName.size() <= 100 &&
+             data.publicShareEnabled is bool &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get, list, create, update, delete: if false;
+
+      match /residents/{residentId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(residentId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(residentId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'code', 'namaWarga', 'alamat', 'latitude', 'longitude', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'code', 'namaWarga', 'alamat', 'latitude', 'longitude',
+                           'status', 'noHp', 'fotoWarga', 'driveFileId', 'photoThumbnailBase64',
+                           'updatedByEmail', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidResident(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(residentId) &&
+                         isValidResident(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'code', 'namaWarga', 'alamat', 'latitude', 'longitude',
+                           'status', 'noHp', 'fotoWarga', 'driveFileId', 'photoThumbnailBase64',
+                           'updatedByEmail', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(residentId);
+      }
+
+      match /auditLogs/{logId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(logId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().actorUid == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'action', 'residentCode', 'residentName',
+                           'summary', 'actorEmail', 'actorUid', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'action', 'residentCode', 'residentName',
+                           'summary', 'actorEmail', 'actorUid', 'createdAt'
+                         ]) &&
+                         isValidAuditLog(incoming());
+
+        // Audit logs are strictly immutable for security auditing
+        allow update, delete: if false;
+      }
+
+      match /notifications/{notifId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(notifId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(notifId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'message', 'actionType',
+                           'residentCode', 'actorEmail', 'seen', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'message', 'actionType',
+                           'residentCode', 'actorEmail', 'seen', 'createdAt'
+                         ]) &&
+                         isValidNotification(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(notifId) &&
+                         isValidNotification(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['seen']);
+
+        allow delete: if isOwner(userId) && isValidId(notifId);
+      }
+
+      match /settings/{settingId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(settingId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(settingId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'spreadsheetId', 'spreadsheetUrl', 'sheetTabName',
+                           'driveFolderId', 'driveFolderName', 'publicShareEnabled', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'spreadsheetId', 'spreadsheetUrl', 'sheetTabName',
+                           'driveFolderId', 'driveFolderName', 'publicShareEnabled', 'updatedAt'
+                         ]) &&
+                         isValidSheetConfig(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(settingId) &&
+                         isValidSheetConfig(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'spreadsheetId', 'spreadsheetUrl', 'sheetTabName',
+                           'driveFolderId', 'driveFolderName', 'publicShareEnabled', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(settingId);
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Peta Warga",
+  "description": "Aplikasi pemetaan dan pendataan warga Banjar interaktif dengan integrasi database 8 kolom, peta jalan & satelit, foto survei, navigasi rute, notifikasi real-time, dan log audit perubahan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

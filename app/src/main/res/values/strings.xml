@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Peta Warga</string>
+    <string name="sign_in_with_google">Masuk dengan Google (Mode Editor)</string>
+    <string name="map_tab_label">Peta</string>
+    <string name="list_tab_label">Warga</string>
+    <string name="table_tab_label">Data_Warga</string>
+    <string name="sync_tab_label">Sync &amp; Audit</string>
+</resources>
